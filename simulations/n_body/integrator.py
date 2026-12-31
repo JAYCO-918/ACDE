@@ -26,6 +26,9 @@ def leapfrog_step(
     if positions.ndim != 2 or positions.shape[1] != 3:
         raise ValueError("positions must have shape (N, 3)")
 
+    if len(positions) == 0:
+        raise ValueError("at least one particle is required")
+
     if velocities.shape != positions.shape:
         raise ValueError("velocities must have the same shape as positions")
 
