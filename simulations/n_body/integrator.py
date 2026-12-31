@@ -1,4 +1,3 @@
-
 import numpy as np
 
 from physics.classical_mechanics.gravity import (
@@ -41,26 +40,54 @@ def leapfrog_step(
     if not np.all(np.isfinite(velocities)):
         raise ValueError("velocities must be finite")
 
-    if not np.isfinite(dt) or dt == 0:
-        raise ValueError("dt must be finite and non-zero")
+    if isinstance(dt, (bool, np.bool_)) or np.ndim(dt) != 0 or not np.isrealobj(dt):
+        raise ValueError("dt must be a real scalar, finite and non-zero")
 
-    # Calculate initial acceleration
+    try:
+        dt = float(dt)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(
+            "dt must be a real scalar, finite and non-zero"
+        ) from exc
+
+    if not np.isfinite(dt) or dt == 0:
+        raise ValueError("dt must be a real scalar, finite and non-zero")
+
+    # Calculate initial acceleration.
     acceleration = calculate_gravitational_acceleration(
         positions, masses, G, epsilon
     )
 
-    # KICK 1: Update velocity by half a time step
-    half_step_velocity = velocities + 0.5 * dt * acceleration
+    # KICK 1: Update velocity by half a time step.
+    with np.errstate(over="ignore", invalid="ignore"):
+        half_step_velocity = velocities + 0.5 * dt * acceleration
 
-    # DRIFT: Update position by one full time step
-    new_positions = positions + dt * half_step_velocity
+    if not np.all(np.isfinite(half_step_velocity)):
+        raise FloatingPointError(
+            "first velocity kick produced non-finite values"
+        )
 
-    # Calculate acceleration at the new positions
+    # DRIFT: Update position by one full time step.
+    with np.errstate(over="ignore", invalid="ignore"):
+        new_positions = positions + dt * half_step_velocity
+
+    if not np.all(np.isfinite(new_positions)):
+        raise FloatingPointError(
+            "position drift produced non-finite values"
+        )
+
+    # Calculate acceleration at the new positions.
     new_acceleration = calculate_gravitational_acceleration(
         new_positions, masses, G, epsilon
     )
 
-    # KICK 2: Complete the velocity update
-    new_velocities = half_step_velocity + 0.5 * dt * new_acceleration
+    # KICK 2: Complete the velocity update.
+    with np.errstate(over="ignore", invalid="ignore"):
+        new_velocities = half_step_velocity + 0.5 * dt * new_acceleration
+
+    if not np.all(np.isfinite(new_velocities)):
+        raise FloatingPointError(
+            "second velocity kick produced non-finite values"
+        )
 
     return new_positions, new_velocities
