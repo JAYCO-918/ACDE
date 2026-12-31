@@ -41,7 +41,14 @@ def calculate_gravitational_acceleration(
         raise ValueError("G and epsilon must be positive")
 
     # Displacement from particle i to particle j.
-    displacement = positions[None, :, :] - positions[:, None, :]
+    # Finite coordinates can still produce an unrepresentable difference.
+    with np.errstate(over="ignore", invalid="ignore"):
+        displacement = positions[None, :, :] - positions[:, None, :]
+
+    if not np.all(np.isfinite(displacement)):
+        raise FloatingPointError(
+            "pairwise displacement exceeds the float64 range"
+        )
 
     # Compute pairwise distances without directly squaring large components.
     distance = np.hypot(
