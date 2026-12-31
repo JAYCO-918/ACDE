@@ -100,6 +100,20 @@ def test_coincident_distinct_particles_have_zero_acceleration():
     assert np.array_equal(acceleration, np.zeros((2, 3)))
 
 
+def test_unrepresentable_pairwise_displacement_is_rejected():
+    positions = np.array([
+        [-1e308, 0.0, 0.0],
+        [1e308, 0.0, 0.0],
+    ])
+    masses = np.array([1.0, 1.0])
+
+    with pytest.raises(
+        FloatingPointError,
+        match="pairwise displacement exceeds the float64 range",
+    ):
+        calculate_gravitational_acceleration(positions, masses)
+
+
 @pytest.mark.parametrize("G", [0, -1, np.nan, np.inf, -np.inf])
 def test_invalid_gravitational_constant(G):
     positions = np.array([
