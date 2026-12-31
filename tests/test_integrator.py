@@ -96,3 +96,77 @@ def test_single_particle_moves_without_gravity():
         new_positions, [[0.1, 0.0, 0.0]]
     )
     assert np.allclose(new_velocities, velocities)
+
+
+def test_zero_time_step_is_rejected():
+    positions = np.array([[0.0, 0.0, 0.0]])
+    velocities = np.array([[1.0, 0.0, 0.0]])
+    masses = np.array([1.0])
+
+    import pytest
+
+    with pytest.raises(ValueError, match="dt"):
+        leapfrog_step(positions, velocities, masses, dt=0.0)
+
+
+@pytest.mark.parametrize("dt", [np.nan, np.inf, -np.inf])
+def test_non_finite_time_step_is_rejected(dt):
+    positions = np.array([[0.0, 0.0, 0.0]])
+    velocities = np.array([[1.0, 0.0, 0.0]])
+    masses = np.array([1.0])
+
+    with pytest.raises(ValueError, match="dt"):
+        leapfrog_step(positions, velocities, masses, dt=dt)
+
+
+def test_invalid_position_shape_is_rejected():
+    positions = np.array([0.0, 0.0, 0.0])
+    velocities = np.array([0.0, 0.0, 0.0])
+    masses = np.array([1.0])
+
+    import pytest
+
+    with pytest.raises(ValueError, match="positions"):
+        leapfrog_step(positions, velocities, masses, dt=0.01)
+
+
+def test_velocity_shape_mismatch_is_rejected():
+    positions = np.array([[0.0, 0.0, 0.0]])
+    velocities = np.array([[1.0, 0.0]])
+    masses = np.array([1.0])
+
+    import pytest
+
+    with pytest.raises(ValueError, match="velocities"):
+        leapfrog_step(positions, velocities, masses, dt=0.01)
+
+
+@pytest.mark.parametrize(
+    "masses",
+    [
+        np.array([0.0]),
+        np.array([-1.0]),
+        np.array([np.nan]),
+        np.array([np.inf]),
+    ],
+)
+def test_invalid_masses_are_rejected(masses):
+    positions = np.array([[0.0, 0.0, 0.0]])
+    velocities = np.array([[1.0, 0.0, 0.0]])
+
+    import pytest
+
+    with pytest.raises(ValueError, match="masses"):
+        leapfrog_step(positions, velocities, masses, dt=0.01)
+
+
+def test_empty_particle_system_is_rejected():
+    positions = np.empty((0, 3))
+    velocities = np.empty((0, 3))
+    masses = np.empty((0,))
+
+    import pytest
+
+    with pytest.raises(ValueError, match="at least one"):
+        leapfrog_step(positions, velocities, masses, dt=0.01)
+
