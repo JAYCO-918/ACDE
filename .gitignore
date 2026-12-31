@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+
+# Generated files
+*.png
+*.jpg
+*.jpeg
+*.pdf
+
+# Secrets
+.env
+.env.*
+!.env.example
