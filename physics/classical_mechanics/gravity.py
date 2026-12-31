@@ -1,4 +1,3 @@
-
 import numpy as np
 
 
@@ -9,12 +8,12 @@ def calculate_gravitational_acceleration(
     epsilon: float = 1e-3,
 ) -> np.ndarray:
     """
-    Calculate gravitational acceleration for N particles.
+    Calculate Plummer-softened gravitational acceleration for N particles.
 
     positions: (N, 3) particle coordinates
     masses: (N,) particle masses
     G: gravitational constant
-    epsilon: numerical softening length
+    epsilon: positive numerical softening length
 
     Returns:
         Accelerations with shape (N, 3)
@@ -37,28 +36,54 @@ def calculate_gravitational_acceleration(
 
     if not np.isfinite(G) or not np.isfinite(epsilon):
         raise ValueError("G and epsilon must be finite")
-    
+
     if G <= 0 or epsilon <= 0:
         raise ValueError("G and epsilon must be positive")
 
-    # Displacement from particle i to particle j
+    # Displacement from particle i to particle j.
     displacement = positions[None, :, :] - positions[:, None, :]
 
-    # Squared distances between every pair
-    distance_squared = np.sum(displacement**2, axis=2)
+    # Compute pairwise distances without directly squaring large components.
+    distance = np.hypot(
+        np.hypot(displacement[:, :, 0], displacement[:, :, 1]),
+        displacement[:, :, 2],
+    )
 
-    # Exclude self-interactions
-    np.fill_diagonal(distance_squared, np.inf)
+    # Use a harmless finite distance on the diagonal. Self-contributions
+    # are zeroed explicitly below.
+    pair_mask = ~np.eye(len(positions), dtype=bool)
+    safe_distance = np.where(pair_mask, distance, 1.0)
 
-    # Newtonian gravitational acceleration
-    denominator = (distance_squared + epsilon**2) ** 1.5
+    # Plummer-softened distance, also evaluated with a stable hypot.
+    softened_distance = np.hypot(safe_distance, epsilon)
+
+    # Unit direction from each particle i toward each particle j.
+    # Coincident distinct particles have zero displacement and therefore
+    # contribute zero acceleration, as in the original softened formula.
+    direction = np.divide(
+        displacement,
+        safe_distance[:, :, None],
+        out=np.zeros_like(displacement),
+        where=safe_distance[:, :, None] > 0,
+    )
+
+    # |a_ij| = G*m_j*(r/s)*(1/s)*(1/s), where
+    # s = hypot(r, epsilon). This avoids forming r**2 or s**3.
+    inverse_softened_distance = 1.0 / softened_distance
+    acceleration_magnitude = (
+        G
+        * masses[None, :]
+        * (safe_distance / softened_distance)
+        * inverse_softened_distance
+        * inverse_softened_distance
+    )
 
     contributions = (
-        G
-        * displacement
-        * masses[None, :, None]
-        / denominator[:, :, None]
+        acceleration_magnitude[:, :, None] * direction
     )
+
+    # Exclude self-interactions.
+    contributions[~pair_mask] = 0.0
 
     acceleration = np.sum(contributions, axis=1)
 
